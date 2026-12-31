@@ -143,6 +143,15 @@ func newBookFromEntries(data []byte) (*book, error) {
 
 // downloadData 返回内容和 Last-Modified 头
 func downloadData(url string, mtime string) ([]byte, string, error) {
+	b, modified, err := downloadOnce(url, mtime)
+	// 数据源偶尔返回空内容或截断的 JSON，重试一次，仍失败时由调用方处理。
+	if errors.Is(err, io.ErrUnexpectedEOF) || (err == nil && !json.Valid(b)) {
+		return downloadOnce(url, mtime)
+	}
+	return b, modified, err
+}
+
+func downloadOnce(url, mtime string) ([]byte, string, error) {
 	req, err := http.NewRequest(http.MethodGet, url, nil)
 	if err != nil {
 		return nil, "", err
